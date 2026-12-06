@@ -156,7 +156,7 @@ pg_restore --no-owner --no-acl -d mansun_market_restore /private/backup/database
 
 - 커밋: 모바일 하단 메뉴 `eb4b7df`, 국세청 상태 조회 `3950c00`. 각각 독립 Codex·Claude 리뷰 APPROVE.
 - 백업: `/Users/dana/srv/backups/mansun-market-nts-20261206/`(`code.tar.gz`, `previous-next/`). DB 스키마 변경이 없어 DB는 따로 덤프하지 않았다.
-- 서버 `.env`에 `NTS_SERVICE_KEY`를 추가했다. 공공데이터포털 **개발계정** 키이며 채팅으로 전달받았다. 호출 한도가 부족해지거나 정식 운영에 들어가면 운영계정을 신청해 교체한다.
+- 서버 `.env`에 `NTS_SERVICE_KEY`를 추가했다. 공공데이터포털 **운영계정** 키다(처음에 개발계정으로 안내받았으나 같은 키가 운영계정임을 2026-12-06 확인).
 - 추적 파일 rsync → `pnpm build` → `mansun-market-web`만 재시작.
 - 확인: 로컬과 서버에서 실제 API로 계속사업자(220-81-62517)와 국세청에 없는 번호(123-45-67891)가 각각 `active`, `unregistered`로 해석됨. 공개 주소 `/api/health`·`/partners`·`/privacy`·`/` 200, 하단 메뉴에 제보 항목 노출.
 - 하지 않은 것: 폐업 번호의 실응답(폐업일 형식) 확인, 로그인 화면에서 상태 표시가 실제로 그려지는지 확인. 운영자 계정으로 사업자등록번호를 조회해 본다.
