@@ -91,6 +91,14 @@ it("validates and normalizes identifiers", () => {
   expect(partnerPhoneSchema.safeParse("12345").success).toBe(false);
   expect(maskBusiness(NAME)).toBe("대○○");
   expect(maskBusiness("대")).toBe("대○○");
+  expect(maskBusiness("(주)동해물산")).toBe("동○○");
+  expect(maskBusiness("㈜ 동해물산")).toBe("동○○");
+  expect(maskBusiness("주식회사 동해물산")).toBe("동○○");
+  expect(maskBusiness("[동해] 물산")).toBe("동○○");
+  expect(maskBusiness("(사)한국수산")).toBe("한○○");
+  expect(maskBusiness("( 주 )동해물산")).toBe("동○○");
+  expect(maskBusiness("동해물산(주)")).toBe("동○○");
+  expect(businessKey("(합)동해 물산")).toBe("동해물산");
   expect(maskPhone(PHONE)).toBe("010-****-2345");
   expect(maskPhone("021234567")).toBe("02-****-4567");
   expect(businessKey("(주) 대성 수산")).toBe(businessKey("주식회사대성수산"));

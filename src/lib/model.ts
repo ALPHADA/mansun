@@ -412,9 +412,16 @@ export const partnerPhoneSchema = z
         "전화번호를 확인해주세요.",
       ),
   );
+// 상호에서 법인 표기((주)·㈜·주식회사 등)와 기호·공백을 뺀 알맹이. 가림 표시와 검색 열쇠가 같은 기준을 쓴다.
+function businessCore(name: string) {
+  return name
+    .normalize("NFKC")
+    .replace(/\(\s*[주유사재합자]\s*\)|주식회사|유한회사/g, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
 // 비로그인 목록에는 첫 글자만 남긴다. 글자 수가 드러나지 않게 가림 길이는 고정한다.
 export function maskBusiness(name: string) {
-  return ([...name.trim()][0] || "") + "○○";
+  return ([...businessCore(name)][0] || "") + "○○";
 }
 export function maskPhone(phone: string) {
   const area = phone.startsWith("02") ? 2 : 3;
@@ -425,11 +432,7 @@ export function formatBizNo(value: string) {
 }
 // 상호 검색 열쇠: 표기 차이(띄어쓰기, (주)·주식회사, 대소문자)를 없애고 완전 일치로만 찾는다.
 export function businessKey(name: string) {
-  return name
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/\(주\)|\(유\)|주식회사|유한회사/g, "")
-    .replace(/[^\p{L}\p{N}]/gu, "");
+  return businessCore(name).toLowerCase();
 }
 // 본문에 숫자로 적은 전화·계좌번호를 잡는다.
 // 1) 글자(한글·영문)가 끼지 않고 기호·공백으로만 이어진 숫자를 한 묶음으로 본다. "ㅡ"·"ㅣ"는 줄표 대신 쓰여 기호로 친다(NFKC 뒤에는 U+1173·U+1175가 된다).
