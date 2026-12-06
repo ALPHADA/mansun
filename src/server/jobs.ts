@@ -54,5 +54,9 @@ export async function runJobs(now = new Date()) {
     await tx`DELETE FROM oauth_attempts WHERE expires_at<now()`;
     await tx`DELETE FROM oauth_signups WHERE expires_at<now()`;
     await tx`DELETE FROM otp_challenges WHERE created_at<now()-interval '7 days'`;
+    // 삭제했거나 비공개로 둔 거래 피해 제보는 분쟁 대응용으로 1년만 보관한다(개인정보 처리 안내와 같은 기간).
+    // 비공개 시점은 moderate가 갱신하는 updated_at이다.
+    await tx`DELETE FROM partner_reports WHERE deleted_at<now()-interval '1 year' OR (hidden AND updated_at<now()-interval '1 year')`;
+    await tx`DELETE FROM activity WHERE kind IN('partner_search','partner_view') AND created_at<now()-interval '30 days'`;
   });
 }

@@ -36,7 +36,7 @@
 - `POST /taxonomy/species`: `{name}`. 로그인 회원이 목록에 없는 어종을 추가하고 `{name}`(공백 정리된 이름)을 받습니다. 한글·영문·숫자만, 회원당 하루 20개, 운영자가 숨긴 이름은 409. 상품·매입 요청·프로필(주요 취급 어종, 관심 어종)의 어종은 모두 활성 어종 목록에 있어야 하며 아니면 400.
 - `POST /favorites`: `{id}` → `{saved:boolean}`.
 - `POST /notifications/read`: `{id?}`. 미지정 시 내 알림 모두 읽음.
-- `POST /reports`: `{kind,id,reason}`. `kind=listing|request|broker`, 사유 5자 이상, 일 10회 제한.
+- `POST /reports`: `{kind,id,reason}`. `kind=listing|request|broker|board_post|board_comment|partner_report`, 사유 5자 이상, 일 10회 제한.
 - `POST /activity`: `{kind:"visit"|"contact",target?}`. 방문은 회원별 일 1건.
 
 ## 운영자
@@ -68,3 +68,14 @@
 - 기존 `POST /reports`에 `board_post`, `board_comment` 종류를 추가한다. 공개 중인 대상만 신고 가능하다.
 
 신규 작성은 글·댓글 각각 10초 간격, 최근 24시간 글 20개·댓글 100개까지다. 삭제해도 한도 집계에 포함된다. 자기 글 댓글과 알림을 끈 작성자에게는 댓글 알림을 만들지 않는다. 알림은 게시글 링크와 고정 안내 문구만 저장한다.
+
+## 거래 피해 제보
+
+읽기 전용 API는 두지 않는다. 목록·조회·상세는 서버 화면(`/partners`, `/partners/:id`)에서만 제공해 원문이 비로그인 응답에 실리지 않게 한다. 공개 목록은 가린 상호(첫 글자+○○), 지역(시·도), 피해 유형, 금액대, 발생 월, 등록일만 포함한다. 제보자 정보는 어떤 회원 화면에도 포함하지 않는다.
+
+- `POST /partner-reports`: `{business,bizNo?,phone?,region,kind,amountBand,occurredMonth,body,agree}`. 사업자등록번호(검증식 확인)나 전화번호(휴대폰·유선) 중 하나 필수. `kind=unpaid|late|noshow|quality|other`, `amountBand=none|under1m|1m5m|5m10m|over10m`, `occurredMonth=YYYY-MM`(미래 불가), 본문 20~1000자(9자리 이상 숫자 불가), `agree` 필수. 60초 간격·최근 24시간 3건(삭제분 포함), 같은 회원의 같은 번호 중복 제보는 409. 수정은 없다.
+- `POST /partner-reports/delete`: `{id}`. 본인 제보 비공개 삭제. 삭제했거나 운영자가 비공개로 둔 제보는 1년 뒤 작업 프로세스가 완전히 지운다.
+- `POST /partner-reports/moderate`: 운영자 전용 `{id,hidden,reason?}`. 비공개 시 사유 2~200자 필수. 감사 기록(`partner.moderate`)과 제보자 알림(고정 문구)을 남긴다.
+- 당사자 소명·삭제 요청과 일반 신고는 `POST /reports`의 `kind=partner_report`로 접수한다. 공개 중인 제보만 대상이 된다.
+- 조회(`/partners?q=`)는 로그인 회원만, 사업자등록번호·전화번호·상호(공백·(주)·대소문자 무시)가 **완전히 일치**할 때만 결과를 준다. 숫자로만 된 상호도 상호로 비교한다. 회원당 최근 24시간 100회이며 `activity(kind='partner_search')`에 횟수만 기록하고 30일 뒤 지운다.
+- 상세(`/partners/:id`)는 남의 제보를 회원당 최근 24시간 100건까지 열람할 수 있다(같은 제보 재열람·본인 제보·운영자는 제외). `activity(kind='partner_view',target=제보 ID)`로 세고 30일 뒤 지운다. 목록을 넘기며 원문을 모으는 것을 막기 위한 한도다.

@@ -1,5 +1,6 @@
 import { retryJob } from "./marine/worker";
 import { mutateBoard, boardPost } from "./board";
+import { mutatePartners, partnerVisible } from "./partners";
 import { z } from "zod";
 import { db } from "./db";
 import {
@@ -23,6 +24,8 @@ import {
 const uuid = z.string().uuid();
 export async function mutate(user: User, path: string, input: unknown) {
   if (path.startsWith("board/")) return mutateBoard(user, path, input);
+  if (path === "partner-reports" || path.startsWith("partner-reports/"))
+    return mutatePartners(user, path, input);
   const sql = db();
   const body = z.record(z.string(), z.unknown()).parse(input);
   const id = () => uuid.parse(body.id);
@@ -171,6 +174,7 @@ export async function mutate(user: User, path: string, input: unknown) {
           "broker",
           "board_post",
           "board_comment",
+          "partner_report",
         ]),
         id: uuid,
         reason: z
@@ -182,6 +186,8 @@ export async function mutate(user: User, path: string, input: unknown) {
       .parse(body);
     if (data.kind === "board_post" && !(await boardPost(data.id, user)))
       throw new AppError("게시글이 없습니다.", 404);
+    if (data.kind === "partner_report" && !(await partnerVisible(data.id)))
+      throw new AppError("제보가 없습니다.", 404);
     if (data.kind === "board_comment") {
       const [c] =
         await sql`SELECT c.id FROM board_comments c JOIN board_posts p ON p.id=c.post_id JOIN members m ON m.id=c.author_id JOIN members a ON a.id=p.author_id WHERE c.id=${data.id} AND NOT c.hidden AND c.deleted_at IS NULL AND NOT p.hidden AND p.deleted_at IS NULL AND NOT m.suspended AND NOT a.suspended`;

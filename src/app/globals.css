@@ -3129,3 +3129,11 @@ button, .chip, .filter-apply, .reset, .text-link, .back { min-height: 44px; }
 @media (max-width: 700px) { .marine-columns { grid-template-columns: 1fr; gap: 0; } .mobile-nav { display: grid; grid-template-columns: repeat(5, 1fr); } .mobile-nav a { min-width: 0; } .marine-title { flex-wrap: wrap; } }
 
 @media (max-width: 700px) { .mobile-nav a { font-size: 13px; white-space: nowrap; line-height: 1.5; } }
+
+/* 거래 피해 제보: 게시판 목록 모양을 그대로 쓰고 상세의 항목 표만 더한다. */
+.partner-result { margin:20px 0; padding-bottom:8px; border-bottom:2px solid var(--line); }
+.partner-result > h2, .partner-title { font-size:20px; margin:20px 0 4px; }
+.partner-facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 16px; margin:16px 0; font-size:17px; }
+.partner-facts dt { color:var(--muted); }
+.partner-facts dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.partner-admin-item form { margin:8px 0; }

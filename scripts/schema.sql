@@ -75,3 +75,21 @@ CREATE TABLE IF NOT EXISTS board_comments (
  deleted_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS board_comments_post ON board_comments(post_id,created_at,id);
+
+-- 거래 피해 제보: 공개 목록은 가린 값만 쓰고 제보자는 어떤 화면에도 내보내지 않는다.
+CREATE TABLE IF NOT EXISTS partner_reports (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), author_id uuid NOT NULL REFERENCES members(id),
+ business text NOT NULL, business_key text NOT NULL, biz_no text, phone text, region text NOT NULL,
+ kind text NOT NULL CHECK(kind IN('unpaid','late','noshow','quality','other')),
+ amount_band text NOT NULL CHECK(amount_band IN('none','under1m','1m5m','5m10m','over10m')),
+ occurred_month text NOT NULL, body text NOT NULL,
+ hidden boolean NOT NULL DEFAULT false, hidden_reason text, deleted_at timestamptz,
+ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ CHECK(biz_no IS NOT NULL OR phone IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS partner_reports_recent ON partner_reports(created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS partner_reports_biz_no ON partner_reports(biz_no);
+CREATE INDEX IF NOT EXISTS partner_reports_phone ON partner_reports(phone);
+CREATE INDEX IF NOT EXISTS partner_reports_business_key ON partner_reports(business_key);
+CREATE INDEX IF NOT EXISTS partner_reports_author ON partner_reports(author_id,created_at);
+CREATE INDEX IF NOT EXISTS activity_partner_usage ON activity(user_id,kind,created_at) WHERE kind IN('partner_search','partner_view');

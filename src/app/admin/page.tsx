@@ -1,19 +1,29 @@
 import { dataStatus, sourceNames } from "@/server/marine/queries";
 import Link from "next/link";
 import { boardAdmin } from "@/server/board";
+import { partnerAdmin } from "@/server/partners";
 import { officialSyncStatus } from "@/server/official/queries";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/server/auth";
 import { adminData, taxonomy } from "@/server/queries";
 import { Heading } from "@/components/ui";
 import { Action, ActionForm } from "@/components/actions";
-import { roleNames, type Role, type Profile } from "@/lib/model";
+import {
+  roleNames,
+  partnerKinds,
+  partnerAmounts,
+  type Role,
+  type Profile,
+  type PartnerKind,
+  type PartnerAmount,
+} from "@/lib/model";
 export const metadata = { title: "운영 관리" };
 export default async function Admin() {
   const u = await currentUser();
   if (!u?.admin) notFound();
   const marine = await dataStatus();
   const board = await boardAdmin(u);
+  const partners = await partnerAdmin(u);
   const feedStatus = await officialSyncStatus();
   const d = await adminData(),
     tax = await taxonomy();
@@ -257,6 +267,63 @@ export default async function Admin() {
         ))}
       </section>
       <section className="admin-section">
+        <h2>거래 피해 제보 관리 · 비공개 건과 최근 100개</h2>
+        <p className="muted">
+          당사자가 권리 침해를 주장하면 먼저 비공개(임시조치, 최대 30일)로
+          돌리고 제보자에게 증빙을 요청합니다.
+        </p>
+        {!partners.length && <p className="muted">등록된 제보가 없습니다.</p>}
+        {partners.map((p) => (
+          <article className="board-admin-item partner-admin-item" key={p.id}>
+            <h3>
+              {p.business} · {partnerKinds[p.kind as PartnerKind]} ·{" "}
+              {p.hidden ? "비공개" : "공개"}
+            </h3>
+            <p>
+              사업자 {p.biz_no || "-"} · 전화 {p.phone || "-"} · {p.region} ·{" "}
+              {partnerAmounts[p.amount_band as PartnerAmount]} · 발생{" "}
+              {p.occurred_month}
+            </p>
+            <p className="board-body">{p.body}</p>
+            <p>
+              제보자: {p.reporter} · {p.reporter_contact}
+            </p>
+            {p.hidden && (
+              <p>
+                비공개 사유: {p.hidden_reason} · 비공개 처리일{" "}
+                {new Date(p.updated_at).toLocaleDateString("ko-KR", {
+                  timeZone: "Asia/Seoul",
+                })}
+              </p>
+            )}
+            <small>대상 {p.id}</small>
+            {p.hidden ? (
+              <Action
+                key="show"
+                endpoint="partner-reports/moderate"
+                payload={{ id: p.id, hidden: false }}
+                confirmMessage="이 제보를 다시 공개할까요?"
+              >
+                복구
+              </Action>
+            ) : (
+              <ActionForm
+                key="hide"
+                endpoint="partner-reports/moderate"
+                submitLabel="비공개 처리"
+              >
+                <input type="hidden" name="id" value={p.id} />
+                <input type="hidden" name="hidden" value="true" />
+                <label>
+                  비공개 사유
+                  <input name="reason" required minLength={2} maxLength={200} />
+                </label>
+              </ActionForm>
+            )}
+          </article>
+        ))}
+      </section>
+      <section className="admin-section">
         <h2>신고 접수</h2>
         {!d.reports.length && <p className="muted">접수된 신고가 없습니다.</p>}
         {d.reports.map((r) => (
@@ -305,6 +372,59 @@ export default async function Admin() {
                 </Action>
               </div>
             )}
+            {r.kind === "partner_report" && (
+              <details>
+                <summary>신고 대상 제보 확인</summary>
+                <p>
+                  {r.partner_business ?? "대상 자료가 없습니다."}
+                  {r.partner_business != null && " · "}
+                  {r.partner_business == null
+                    ? ""
+                    : r.partner_deleted_at
+                      ? "제보자 삭제"
+                      : r.partner_hidden
+                        ? "비공개"
+                        : "공개"}
+                </p>
+                <p className="board-body">{r.partner_body}</p>
+                {r.partner_business != null && (
+                  <p>
+                    제보자: {r.partner_reporter} · {r.partner_reporter_contact}
+                  </p>
+                )}
+              </details>
+            )}
+            {r.kind === "partner_report" &&
+              r.partner_business != null &&
+              !r.partner_deleted_at &&
+              (r.partner_hidden ? (
+                <Action
+                  key="partner-show"
+                  endpoint="partner-reports/moderate"
+                  payload={{ id: r.target_id, hidden: false }}
+                  confirmMessage="이 제보를 다시 공개할까요?"
+                >
+                  제보 복구
+                </Action>
+              ) : (
+                <ActionForm
+                  key="partner-hide"
+                  endpoint="partner-reports/moderate"
+                  submitLabel="제보 비공개 처리"
+                >
+                  <input type="hidden" name="id" value={r.target_id} />
+                  <input type="hidden" name="hidden" value="true" />
+                  <label>
+                    비공개 사유
+                    <input
+                      name="reason"
+                      required
+                      minLength={2}
+                      maxLength={200}
+                    />
+                  </label>
+                </ActionForm>
+              ))}
             <small>
               {r.reporter} · 대상 {r.target_id}
             </small>

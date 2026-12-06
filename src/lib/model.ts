@@ -368,3 +368,154 @@ export function matchesInterests(
     (!interests.species.length || interests.species.includes(species))
   );
 }
+// 거래 피해 제보. 상호·사업자등록번호·전화로만 대상을 특정하고 대표자 실명·계좌는 받지 않는다.
+export const partnerKinds = {
+  unpaid: "미수금",
+  late: "대금 지연",
+  noshow: "주문 후 취소·노쇼",
+  quality: "품질·중량 문제",
+  other: "기타",
+} as const;
+export const partnerAmounts = {
+  none: "해당 없음",
+  under1m: "100만원 미만",
+  "1m5m": "100만~500만원",
+  "5m10m": "500만~1천만원",
+  over10m: "1천만원 이상",
+} as const;
+export type PartnerKind = keyof typeof partnerKinds;
+export type PartnerAmount = keyof typeof partnerAmounts;
+const keys = <T extends object>(o: T) =>
+  Object.keys(o) as [keyof T & string, ...(keyof T & string)[]];
+// 국세청 사업자등록번호 검증식. 마지막 자리가 검증 숫자다.
+export function validBizNo(value: string) {
+  if (!/^\d{10}$/.test(value)) return false;
+  const d = [...value].map(Number);
+  const sum =
+    [1, 3, 7, 1, 3, 7, 1, 3, 5].reduce((a, w, i) => a + d[i] * w, 0) +
+    Math.floor((d[8] * 5) / 10);
+  return (10 - (sum % 10)) % 10 === d[9];
+}
+export const bizNoSchema = z
+  .string()
+  .transform((s) => s.replace(/[-\s]/g, ""))
+  .pipe(z.string().refine(validBizNo, "사업자등록번호 10자리를 확인해주세요."));
+// 거래처 번호는 가게 유선 전화도 많아 휴대폰 전용인 phoneSchema와 따로 둔다.
+export const partnerPhoneSchema = z
+  .string()
+  .transform((s) => s.replace(/[-\s]/g, ""))
+  .pipe(
+    z
+      .string()
+      .regex(
+        /^(010[2-9]\d{7}|01[16789]\d{7,8}|02\d{7,8}|0[3-6][1-5]\d{7,8}|070\d{8})$/,
+        "전화번호를 확인해주세요.",
+      ),
+  );
+// 비로그인 목록에는 첫 글자만 남긴다. 글자 수가 드러나지 않게 가림 길이는 고정한다.
+export function maskBusiness(name: string) {
+  return ([...name.trim()][0] || "") + "○○";
+}
+export function maskPhone(phone: string) {
+  const area = phone.startsWith("02") ? 2 : 3;
+  return `${phone.slice(0, area)}-****-${phone.slice(-4)}`;
+}
+export function formatBizNo(value: string) {
+  return `${value.slice(0, 3)}-${value.slice(3, 5)}-${value.slice(5)}`;
+}
+// 상호 검색 열쇠: 표기 차이(띄어쓰기, (주)·주식회사, 대소문자)를 없애고 완전 일치로만 찾는다.
+export function businessKey(name: string) {
+  return name
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\(주\)|\(유\)|주식회사|유한회사/g, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+// 본문에 숫자로 적은 전화·계좌번호를 잡는다.
+// 1) 글자(한글·영문)가 끼지 않고 기호·공백으로만 이어진 숫자를 한 묶음으로 본다. "ㅡ"·"ㅣ"는 줄표 대신 쓰여 기호로 친다(NFKC 뒤에는 U+1173·U+1175가 된다).
+// 2) 묶음을 공백으로 나눈 토막 중 온전한 날짜·기간·쉼표 금액은 세지 않는다. 다만 다른 숫자 토막 뒤에 오면 센다
+//    ("010 2025-10-12"처럼 번호 뒷부분을 날짜 모양으로 쓴 경우).
+// 3) 센 숫자가 9자리 이상이면 번호로 본다.
+// 글자로 풀어 쓴 번호, 날짜 뒤에 붙인 짧은 숫자까지 막지는 못하므로 신고·비공개 절차가 뒤를 받친다.
+const DAY = "(?:0?[1-9]|1[0-2])[-./](?:0?[1-9]|[12]\\d|3[01])";
+const DATE = `(?:(?:19|20)\\d{2}[-./]${DAY}|\\d{2}\\.(?:0?[1-9]|1[0-2])\\.(?:0?[1-9]|[12]\\d|3[01]))`;
+const EXEMPT = new RegExp(
+  `^(?:${DATE}(?:[-~]${DATE})?|(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\\d|3[01])|\\d{1,3}(?:,\\d{3})+)$`,
+);
+export function looksLikeNumber(text: string) {
+  const runs =
+    text
+      .normalize("NFKC")
+      // "2025. 10. 12."처럼 띄어 쓴 날짜는 한 토막으로 붙여 날짜 면제를 받게 한다.
+      .replace(/((?:19|20)\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?/g, "$1.$2.$3")
+      .match(/\d(?:(?:[^\p{L}\d]|[ㅡㅣ\u1173\u1175])*\d)*/gu) || [];
+  return runs.some((run) => {
+    let digits = 0;
+    for (const raw of run.split(/\s+/)) {
+      const token = raw.replace(/^\D+|\D+$/g, "");
+      if (!token || (!digits && EXEMPT.test(token))) continue;
+      digits += token.replace(/\D/g, "").length;
+    }
+    return digits >= 9;
+  });
+}
+const blank = (v: unknown) =>
+  typeof v === "string" && !v.trim() ? undefined : v;
+export const partnerReportSchema = z
+  .object({
+    business: line(40).refine(
+      (v) => businessKey(v).length >= 2,
+      "상호를 2자 이상 입력해주세요.",
+    ),
+    bizNo: z.preprocess(blank, bizNoSchema.optional()),
+    phone: z.preprocess(blank, partnerPhoneSchema.optional()),
+    region: z.enum(provinces as [string, ...string[]], {
+      error: "지역을 선택해주세요.",
+    }),
+    kind: z.enum(keys(partnerKinds), { error: "피해 유형을 선택해주세요." }),
+    amountBand: z.enum(keys(partnerAmounts), {
+      error: "금액대를 선택해주세요.",
+    }),
+    occurredMonth: z
+      .string()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "발생 시기를 연-월로 입력해주세요.")
+      .refine(
+        (v) => v >= "2000-01" && v <= kstDay().slice(0, 7),
+        "발생 시기를 확인해주세요.",
+      ),
+    body: z
+      .string()
+      .trim()
+      .min(20, "피해 내용을 20자 이상 사실대로 적어주세요.")
+      .max(1000, "피해 내용은 1000자 이하로 적어주세요.")
+      // 본문은 회원 모두가 보므로 전화·계좌번호처럼 긴 숫자는 받지 않는다.
+      .refine(
+        (v) => !looksLikeNumber(v),
+        "내용에는 전화번호·계좌번호를 적지 마세요. 날짜는 2025-10-12, 금액은 1,500,000원처럼 적어주세요.",
+      ),
+    agree: z.union([z.literal(true), z.literal("on")], {
+      error: "사실 확인과 책임 안내에 동의해주세요.",
+    }),
+  })
+  .refine((v) => v.bizNo || v.phone, {
+    message: "사업자등록번호나 전화번호 중 하나는 입력해주세요.",
+    path: ["bizNo"],
+  })
+  // 상호는 회원에게 원문으로 보이므로 전화번호·사업자번호를 상호 칸에 적어 가림을 피하지 못하게 한다.
+  // "365 247 365" 같은 숫자 상호는 번호 형식이 아니라 통과한다.
+  .refine(
+    (v) => {
+      const d = v.business.normalize("NFKC").replace(/\D/g, "");
+      return !(
+        partnerPhoneSchema.safeParse(d).success ||
+        validBizNo(d) ||
+        (v.phone && d.includes(v.phone)) ||
+        (v.bizNo && d.includes(v.bizNo))
+      );
+    },
+    {
+      message: "상호에는 전화번호나 사업자등록번호를 적지 마세요.",
+      path: ["business"],
+    },
+  );
+export type PartnerReportInput = z.infer<typeof partnerReportSchema>;

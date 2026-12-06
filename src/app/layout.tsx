@@ -41,6 +41,7 @@ export default async function Layout({
               <NavLink href="/market">지역 시세</NavLink>
               <NavLink href="/sea">바다정보</NavLink>
               <NavLink href="/board">자유게시판</NavLink>
+              <NavLink href="/partners">거래 피해 제보</NavLink>
             </nav>
             <div className="header-actions">
               <Link
@@ -75,6 +76,7 @@ export default async function Layout({
           <Brand />
           <div>
             <Link href="/requests">매입 요청</Link>
+            <Link href="/partners">거래 피해 제보</Link>
             <Link href="/guide">이용 안내</Link>
             <Link href="/privacy">개인정보 처리 안내</Link>
             <Link href="/terms">이용약관</Link>

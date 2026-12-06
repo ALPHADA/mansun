@@ -138,12 +138,20 @@ export function Contact({
     </a>
   );
 }
-export function Report({ id, kind }: { id: string; kind: string }) {
+export function Report({
+  id,
+  kind,
+  label = "잘못된 정보 신고",
+}: {
+  id: string;
+  kind: string;
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <div className="report">
       <button className="text-button muted" onClick={() => setOpen(!open)}>
-        {open ? "닫기" : "잘못된 정보 신고"}
+        {open ? "닫기" : label}
       </button>
       {open && (
         <ActionForm
