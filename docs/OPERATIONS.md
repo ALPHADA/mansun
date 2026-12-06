@@ -141,6 +141,15 @@ pg_restore --no-owner --no-acl -d mansun_market_restore /private/backup/database
 
 제보를 유료 조회·점수화하거나 외부에 일괄 제공하지 않는다(신용정보법상 무허가 신용조회업 소지). 정식 회원 모집 전에 변호사 검토를 받는다.
 
+### 거래 피해 제보 운영 반영 기록 (2026-12-06)
+
+- 구현 커밋: `9c0987b`, 상호 가림 수정 `2889d28`. 독립 Codex·Claude 리뷰 5회차와 후속 1회차 모두 APPROVE. 타입 검사·린트·단위/DB 테스트 88개·E2E 9개·빌드 통과(후속 수정은 타입 검사·린트·테스트만 다시 실행).
+- 백업: `/Users/dana/srv/backups/mansun-market-partners-20261206/`. `code.tar.gz`(운영 환경 파일 포함, 비공개), `database.dump`(목록 검증, 테이블 31개), 이전 실행 빌드 `previous-next/`.
+- 저장소 추적 파일만 rsync로 올렸다(내용이 바뀐 파일은 이번 변경분뿐임을 사전 대조). `.env`·업로드는 건드리지 않았다. `pnpm db:migrate` → `pnpm build` → `mansun-market-web`, `mansun-market-jobs`만 재시작했다.
+- 확인: 서버 `/api/health`·`/partners` 200, 공개 주소 `/partners`·`/partners/new`·`/terms`·`/privacy`·`/board`·`/` 200, 비로그인 `POST /api/v1/partner-reports` 401, `partner_reports` 0건, 웹·작업 프로세스 오류 로그 없음.
+- 하지 않은 것: 실제 계정 로그인 상태의 제보 등록·조회·상세, 운영 관리의 비공개·복구는 운영 주소에서 검증하지 않았다. 첫 제보 전에 운영자 계정으로 확인한다.
+- 롤백 시 웹 프로세스만 멈추고 `code.tar.gz`에서 변경 코드만 복구한 뒤 `previous-next/` 빌드를 되돌린다. `partner_reports` 테이블과 인덱스는 보존한다.
+
 ## 바다정보·위판 동향 운영 반영 (2026-10-06)
 
 - 구현 커밋 `1b862ff`. `/sea`(주요 항구 10개, 기본 신진도 인근, 7일 물때 선택·해상/육상 날씨·전국 특보), `/market?view=trends`(일간/주간 위판 동향), 공개 조회 API, 관리자 수집 상태·재시도와 5개 모바일 메뉴를 추가했다. 기존 가격 조회·자유게시판·브랜딩을 보존했다.
