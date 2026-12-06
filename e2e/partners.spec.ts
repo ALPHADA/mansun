@@ -87,7 +87,31 @@ test("members report and look up a trading partner; guests only see a masked lis
       () => document.documentElement.scrollWidth > innerWidth,
     ),
   ).toBe(false);
-  await page.goto("/partners");
+  // 320px에서 여섯 칸 하단 메뉴가 넘치지 않고 제보 메뉴로 들어올 수 있다.
+  await page.goto("/");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+  ).toBe(false);
+  const nav = page.getByRole("navigation", { name: "모바일 메뉴" });
+  await expect(nav.getByRole("link")).toHaveCount(6);
+  for (const link of await nav.getByRole("link").all()) {
+    const box = (await link.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320.5);
+    // 가운데 정렬된 글자는 좌우로 똑같이 넘치므로 글자 영역 자체가 칸 안에 있는지 잰다.
+    const inside = await link.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect(),
+        cell = el.getBoundingClientRect();
+      return text.left >= cell.left + 1 && text.right <= cell.right - 1;
+    });
+    expect(inside).toBe(true);
+  }
+  await nav.getByRole("link", { name: "거래 피해 제보", exact: true }).click();
+  await page.waitForURL(/\/partners$/);
   await page.getByLabel("거래처 조회", { exact: true }).fill("2208162517");
   await page.getByRole("button", { name: "조회", exact: true }).click();
   await expect(page.locator(".partner-result")).toContainText(business);

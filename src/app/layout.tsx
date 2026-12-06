@@ -12,11 +12,15 @@ import {
   ChatCircleText,
   ChartLine,
   Compass,
+  WarningCircle,
 } from "@/components/icons";
 import { Visit } from "@/components/actions";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: { default: "전국 수산물 경매 정보방", template: "%s | 전국 수산물 경매 정보방" },
+  title: {
+    default: "전국 수산물 경매 정보방",
+    template: "%s | 전국 수산물 경매 정보방",
+  },
   description: "전국 수산물 위판 시세, 중매인 판매 상품과 매입 요청.",
   robots: { index: false, follow: false },
 };
@@ -96,10 +100,17 @@ export default async function Layout({
             <ChartLine size={23} />
             <span aria-label="지역 시세">시세</span>
           </NavLink>
-          <NavLink href="/sea"><Compass size={23} />바다정보</NavLink>
+          <NavLink href="/sea">
+            <Compass size={23} />
+            바다정보
+          </NavLink>
           <NavLink href="/board">
             <ChatCircleText size={23} />
             <span aria-label="자유게시판">게시판</span>
+          </NavLink>
+          <NavLink href="/partners">
+            <WarningCircle size={23} />
+            <span aria-label="거래 피해 제보">제보</span>
           </NavLink>
           <NavLink href="/me">
             <UserCircle size={23} />내 정보
