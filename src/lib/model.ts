@@ -427,6 +427,17 @@ export function maskPhone(phone: string) {
   const area = phone.startsWith("02") ? 2 : 3;
   return `${phone.slice(0, area)}-****-${phone.slice(-4)}`;
 }
+// 조회어가 사업자등록번호일 때만 그 10자리를 돌려준다. 02-1234-5677처럼 검증식을 우연히 통과하는
+// 전화번호(10자리 전화번호의 약 10%)는 사업자등록번호로 보지 않아 국세청으로 보내지 않는다.
+export function bizNoQuery(query: string) {
+  const digits = query.trim().replace(/[-\s]/g, "");
+  // 국내 전화번호는 모두 0으로 시작하고 사업자등록번호 앞자리(세무서 코드)는 0으로 시작하지 않는다.
+  return validBizNo(digits) &&
+    !digits.startsWith("0") &&
+    !partnerPhoneSchema.safeParse(digits).success
+    ? digits
+    : null;
+}
 export function formatBizNo(value: string) {
   return `${value.slice(0, 3)}-${value.slice(3, 5)}-${value.slice(5)}`;
 }

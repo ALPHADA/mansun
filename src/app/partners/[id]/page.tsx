@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { AppError, currentUser } from "@/server/auth";
 import { partnerDetail } from "@/server/partners";
+import { businessStatus } from "@/server/nts";
+import { BizStatus } from "@/components/biz-status";
 import { Back, LoginGate } from "@/components/ui";
 import { Action, Report } from "@/components/actions";
 import {
@@ -39,6 +41,9 @@ export default async function PartnerReport({
     );
   }
   if (!r) notFound();
+  const status = r.bizNo
+    ? await businessStatus(r.bizNo.replace(/-/g, ""))
+    : null;
   return (
     <div className="narrow">
       <Back href="/partners" label="거래 피해 제보" />
@@ -72,6 +77,7 @@ export default async function PartnerReport({
             })}
           </dd>
         </dl>
+        {status && r.bizNo && <BizStatus bizNo={r.bizNo} status={status} />}
         <div className="board-body">{r.body}</div>
         <p className="notice subtle">
           같은 사업자등록번호나 전화번호로 등록된 제보는 이 글을 포함해{" "}

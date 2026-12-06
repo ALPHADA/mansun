@@ -2,6 +2,7 @@ import { dataStatus, sourceNames } from "@/server/marine/queries";
 import Link from "next/link";
 import { boardAdmin } from "@/server/board";
 import { partnerAdmin } from "@/server/partners";
+import { ntsConfigured, ntsSource } from "@/server/nts";
 import { officialSyncStatus } from "@/server/official/queries";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/server/auth";
@@ -271,6 +272,13 @@ export default async function Admin() {
         <p className="muted">
           당사자가 권리 침해를 주장하면 먼저 비공개(임시조치, 최대 30일)로
           돌리고 제보자에게 증빙을 요청합니다.
+        </p>
+        <p className="muted">
+          <a href={ntsSource.url} target="_blank" rel="noreferrer">
+            {ntsSource.name}
+          </a>{" "}
+          ·{" "}
+          {ntsConfigured() ? "인증 설정됨" : "인증 설정 필요(NTS_SERVICE_KEY)"}
         </p>
         {!partners.length && <p className="muted">등록된 제보가 없습니다.</p>}
         {partners.map((p) => (

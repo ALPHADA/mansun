@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { AppError, currentUser } from "@/server/auth";
 import { partnerList, partnerSearch } from "@/server/partners";
+import { businessStatus } from "@/server/nts";
+import { BizStatus } from "@/components/biz-status";
 import { Heading, LoginGate } from "@/components/ui";
 import {
   partnerAmounts,
   partnerKinds,
+  bizNoQuery,
+  formatBizNo,
   type PartnerAmount,
   type PartnerKind,
 } from "@/lib/model";
@@ -58,7 +62,12 @@ export default async function Partners({
       if (!(e instanceof AppError)) throw e;
       searchError = e.message;
     }
-  const rows = await partnerList(page);
+  // 조회가 한도 안에서 성공했고 조회어가 유효한 사업자등록번호일 때만 국세청 상태를 함께 보여준다.
+  const bizNo = found ? bizNoQuery(q) : null;
+  const [status, rows] = await Promise.all([
+    bizNo ? businessStatus(bizNo) : null,
+    partnerList(page),
+  ]);
   return (
     <>
       <Heading
@@ -106,6 +115,9 @@ export default async function Partners({
           <h2>
             조회 결과 {found.length > 20 ? "20건 이상" : `${found.length}건`}
           </h2>
+          {status && bizNo && (
+            <BizStatus bizNo={formatBizNo(bizNo)} status={status} />
+          )}
           {found.length > 20 && (
             <p className="notice subtle">
               최근 20건만 보여드립니다. 같은 상호가 많으면 사업자등록번호나

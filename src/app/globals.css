@@ -3139,3 +3139,6 @@ button, .chip, .filter-apply, .reset, .text-link, .back { min-height: 44px; }
 .partner-facts dt { color:var(--muted); }
 .partner-facts dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .partner-admin-item form { margin:8px 0; }
+.biz-status { display:flex; flex-direction:column; gap:4px; margin:12px 0; padding:12px 16px; border-left:3px solid var(--brand); background:var(--soft); font-size:16px; }
+.biz-status span { color:var(--muted); font-size:15px; overflow-wrap:anywhere; }
+.biz-status-closed, .biz-status-suspended, .biz-status-unregistered { border-left-color:var(--red); }
