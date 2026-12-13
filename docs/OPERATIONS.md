@@ -48,7 +48,18 @@ pm2 logs mansun-market-jobs --lines 40 --nostream
 
 작업 프로세스가 1분마다 알림 요약과 과거 일별 집계 누락분을 처리합니다. 알림은 회원·날짜 고유 키로 중복 생성되지 않습니다. 집계와 알림 생성은 PostgreSQL advisory lock으로 중복 실행을 직렬화합니다.
 
-백업 프로세스는 시작 시 한 번, 이후 서버 시각 오전 4시에 DB 덤프와 업로드 압축을 만듭니다. `/Users/dana/srv/backups/mansun-market`에 저장하며 자동 삭제는 하지 않습니다. 주기적으로 별도 장치에도 복사하고 용량을 점검하세요. 각 백업에 DB 아카이브 목록 검증과 복원 안내가 포함됩니다.
+백업 프로세스는 시작 시 한 번, 이후 서버 시각 오전 4시에 DB 덤프와 업로드 압축을 만듭니다. `/Users/dana/srv/backups/mansun-market/<UTC 시각>/`에 저장하며, 각 백업에 DB 아카이브 목록 검증(`pg_restore --list`)과 복원 안내(`RESTORE.txt`)가 포함됩니다. 주기적으로 별도 장치에도 복사하고 용량을 점검하세요.
+
+- 작업 중에는 `.partial-<UTC 시각>` 폴더에 만들고, 검증과 `RESTORE.txt` 작성이 끝난 뒤에만 `<UTC 시각>`으로 이름을 바꿉니다. `RESTORE.txt`가 있는 시각 이름 폴더만 완성 백업입니다.
+- 시작 시각(폴더 이름) 기준 30분 안의 완성 백업이 있으면 로그(`Skipping backup: …`)만 남기고 건너뜁니다. PM2 cron이 03:59:5x와 04:00:00에 연달아 실행되거나 그 30분 안에 배포로 재시작되어도 백업이 겹쳐 쌓이지 않습니다. 강제로 만들려면 `--force`를 붙입니다. 그 밖의 인자는 오류로 거부합니다.
+- `BACKUP_KEEP`이 1 이상의 정수가 아니면 백업은 그대로 만들고 정리만 건너뛴 뒤 종료 코드 1로 끝냅니다.
+- 매 실행 뒤(백업 실패·건너뜀 포함) 정리합니다. 완성 백업은 최신 `BACKUP_KEEP`개(기본 14) 밖이면서 `BACKUP_KEEP`일보다 오래된 것만 지웁니다. 최신 14개는 아무리 오래돼도 남습니다. 미완성 폴더(`RESTORE.txt` 없음, `.partial-*`)는 1일이 지나면 지웁니다. 이름이 백업 시각 형식이 아닌 항목(예: `pre-deploy-*.dump`)은 건드리지 않습니다.
+- `--dry-run`은 아무것도 만들거나 지우지 않고, 만들 백업과 지울 항목만 출력합니다. PM2와 같은 방식으로 앱 폴더에서 실행합니다.
+
+```sh
+cd /Users/dana/srv/mansun-market
+node node_modules/tsx/dist/cli.mjs scripts/backup.ts --dry-run
+```
 
 ## 기존 프로젝트 보존
 
