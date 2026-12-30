@@ -1,26 +1,27 @@
 # 운영·백업·복원
 
-## 분리 배포
+## 풍어 운영 서버 (2026-12-30)
 
-- 서버: `ssh dana@100.127.129.79` (Tailscale: macmini)
-- 새 경로: `/Users/dana/srv/mansun-market`
-- 새 DB/앱 DB 역할: `mansun_market` / `mansun_market_app`
+- 서버: 맥북에서 `ssh home-macmini`로 접속합니다. 접속 후 `. ~/srv/ops/env`로 운영 환경을 불러옵니다.
+- 운영 경로: `~/srv/mansun-market`
+- 운영 DB/앱 DB 역할: `mansun_market` / `mansun_market_app`
 - 웹: `127.0.0.1:3005`
-- 영구 데이터: `/Users/dana/srv/data/mansun-market`
-- 기존 `/Users/dana/srv/mansun`, DB `mansun`, PM2 `mansun-web`은 유지합니다.
+- 영구 데이터: `~/srv/data/mansun-market`
+- 기존 만선(`mansun-web`, 3003)은 중지했습니다. 과거 자료는 M1(`etc-macmini`)에 보관합니다. 풍어는 `mansun-market` 이름을 유지합니다.
 
 초기 배포에서는 개발·시연 데이터와 개발 인증 우회를 복사하지 않습니다. 환경 파일은 서버에만 있고 권한은 0600입니다.
 
 ```sh
-cd /Users/dana/srv/mansun-market
+. ~/srv/ops/env
+cd ~/srv/mansun-market
 pnpm install --frozen-lockfile
 pnpm db:migrate
 pnpm build
-pm2 start ecosystem.config.cjs
+pm2 start ~/srv/ops/market.config.cjs
 pm2 save
 ```
 
-`mansun-market-web`, `mansun-market-jobs`, `mansun-market-backup` 프로세스가 별도로 실행됩니다. 새 배포는 코드 동기화·빌드 후 해당 이름의 프로세스만 재시작하세요.
+운영 PM2 설정은 풍어에 Node 26을 지정합니다. `mansun-market-web`, `mansun-market-jobs`, `mansun-market-data`가 상주하며 `mansun-market-backup`은 예약 실행 후 종료합니다. 새 배포는 코드 동기화·빌드 후 해당 이름의 프로세스만 재시작하세요.
 
 ## 공개 주소
 
@@ -28,8 +29,8 @@ pm2 save
 
 - 도메인: 가비아 등록(만기 2027-10-04), 네임서버는 Cloudflare(`ben.ns.cloudflare.com`, `rihana.ns.cloudflare.com`)
 - Cloudflare: Free 플랜. `pungeo.com`, `www` 모두 `macmini` 터널(`a18845ef-9cf0-49bf-b494-c1e75aa60e35.cfargotunnel.com`)로 향하는 프록시 CNAME
-- 서버: 다른 사이트와 함께 쓰는 `~/.cloudflared/config.yml`에 두 호스트 → `http://127.0.0.1:3005` 규칙. 터널은 root LaunchDaemon이라 규칙을 바꾸면 `sudo launchctl kickstart -k system/com.cloudflare.cloudflared`로 재시작해야 하고, 그동안 같은 터널의 다른 사이트도 잠깐 끊깁니다.
-- 서버 `.env`: `APP_ORIGIN=https://pungeo.com`, `PUBLIC_ORIGIN_FILE=`(비움). 웹은 이 값으로 같은 출처 검사와 상품 문자 링크를 만듭니다. DB 5432는 로컬에 남습니다.
+- 서버: 다른 사이트와 함께 쓰는 `~/srv/.cloudflared/config.yml`에 두 호스트 → `http://127.0.0.1:3005` 규칙. 터널은 운영 계정 로그인 시 시작합니다. `launchctl print gui/$(id -u)/local.hosting.tunnel`로 상태를 확인합니다. 터널을 재시작하면 다른 사이트도 잠깐 끊깁니다.
+- 서버 `.env`: `APP_ORIGIN=https://pungeo.com`, `PUBLIC_ORIGIN_FILE=`(비움). 웹은 이 값으로 같은 출처 검사와 상품 문자 링크를 만듭니다. 운영 DB는 `127.0.0.1:15432`에서 연결합니다.
 
 임시 trycloudflare 터널(`mansun-market-tunnel`)은 종료했고 `ecosystem.config.cjs`에서 뺐습니다. `scripts/tunnel.mjs`, `scripts/quick-tunnel.yml`은 임시 주소가 다시 필요할 때를 위해 남겨 두었습니다.
 
@@ -48,7 +49,7 @@ pm2 logs mansun-market-jobs --lines 40 --nostream
 
 작업 프로세스가 1분마다 알림 요약과 과거 일별 집계 누락분을 처리합니다. 알림은 회원·날짜 고유 키로 중복 생성되지 않습니다. 집계와 알림 생성은 PostgreSQL advisory lock으로 중복 실행을 직렬화합니다.
 
-백업 프로세스는 시작 시 한 번, 이후 서버 시각 오전 4시에 DB 덤프와 업로드 압축을 만듭니다. `/Users/dana/srv/backups/mansun-market/<UTC 시각>/`에 저장하며, 각 백업에 DB 아카이브 목록 검증(`pg_restore --list`)과 복원 안내(`RESTORE.txt`)가 포함됩니다. 주기적으로 별도 장치에도 복사하고 용량을 점검하세요.
+백업 프로세스는 시작 시 한 번, 이후 서버 시각 오전 4시에 DB 덤프와 업로드 압축을 만듭니다. `~/srv/backups/mansun-market/<UTC 시각>/`에 저장하며, 각 백업에 DB 아카이브 목록 검증(`pg_restore --list`)과 복원 안내(`RESTORE.txt`)가 포함됩니다. 주기적으로 별도 장치에도 복사하고 용량을 점검하세요.
 
 - 작업 중에는 `.partial-<UTC 시각>` 폴더에 만들고, 검증과 `RESTORE.txt` 작성이 끝난 뒤에만 `<UTC 시각>`으로 이름을 바꿉니다. `RESTORE.txt`가 있는 시각 이름 폴더만 완성 백업입니다.
 - 시작 시각(폴더 이름) 기준 30분 안의 완성 백업이 있으면 로그(`Skipping backup: …`)만 남기고 건너뜁니다. PM2 cron이 03:59:5x와 04:00:00에 연달아 실행되거나 그 30분 안에 배포로 재시작되어도 백업이 겹쳐 쌓이지 않습니다. 강제로 만들려면 `--force`를 붙입니다. 그 밖의 인자는 오류로 거부합니다.
@@ -57,11 +58,15 @@ pm2 logs mansun-market-jobs --lines 40 --nostream
 - `--dry-run`은 아무것도 만들거나 지우지 않고, 만들 백업과 지울 항목만 출력합니다. PM2와 같은 방식으로 앱 폴더에서 실행합니다.
 
 ```sh
-cd /Users/dana/srv/mansun-market
-node node_modules/tsx/dist/cli.mjs scripts/backup.ts --dry-run
+. ~/srv/ops/env
+cd ~/srv/mansun-market
+node26 node_modules/tsx/dist/cli.mjs scripts/backup.ts --dry-run
 ```
 
 ## 기존 프로젝트 보존
+
+아래 이전 기록에 있는 `/Users/dana/srv` 경로는 당시 서버의 경로입니다.
+
 
 - 로컬 소스·환경·업로드·Git 보존: `/Users/dayoungchoi/Desktop/private/mansun-backups/20261004-131916/project.tar.gz`
 - 파일별 SHA-256: 같은 폴더 `manifest.json` (812개 파일을 아카이브와 대조)

@@ -55,7 +55,7 @@ pnpm exec tsx scripts/backup.ts
 
 실제 번호를 명령 인자로 입력할 때 셸 기록에 남을 수 있습니다. 운영자 부여는 서버 접근 권한으로만 가능하며 웹 가입에서 관리자 권한을 선택할 수 없습니다.
 
-배포 환경은 PM2가 웹, 1분 간격 요약·집계 작업, HTTPS 터널, 일일 백업을 각각 관리합니다. [운영·복원 안내](docs/OPERATIONS.md), [API](docs/API.md), [기획 결정](docs/PRODUCT.md)을 참고하세요.
+PM2가 웹, 요약·집계, 해양 데이터 수집과 일일 백업을 관리합니다. 공유 HTTPS 터널은 macOS LaunchAgent로 실행합니다. [운영·복원 안내](docs/OPERATIONS.md), [API](docs/API.md), [기획 결정](docs/PRODUCT.md)을 참고하세요.
 
 ## 검증
 
